@@ -12,7 +12,7 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | 4 | Storefront: home, listing, details, search, cart | Done |
 | 5 | Checkout, payment submission, WhatsApp, tracking | Done |
 | 6 | Admin dashboard (all admin pages) | Done |
-| 7 | Tests, security review, deploy, README | Not started |
+| 7 | Tests, security review, deploy, README | Done |
 
 ## Phase checklists
 
@@ -63,11 +63,39 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - [x] Tests run and green (Go: every PATCH pair, verify/reject, stats, Dhaka buckets, screenshot auth; Vitest 107); browser click-through of every admin page with zero console errors
 
 ### Phase 7 — Hardening & deploy
-- [ ] Full test suite + E2E checkout green
-- [ ] Security review checklist (PLAN §9) verified
-- [ ] Performance pass (indexes used, image sizes, caching)
-- [ ] docker-compose.prod.yml + Caddyfile + backup script
-- [ ] README complete
+- [x] Full test suite + E2E checkout green (Go 16 packages incl. `services/api/tests` flow + security; Vitest 107; Playwright checkout → admin verify → CONFIRMED)
+- [x] Security review checklist (PLAN §9) verified — see "Security review" below
+- [x] Performance pass (EXPLAIN on 5k products / 10k orders; new index migration 00002; next/image AVIF/WebP for /uploads; immutable cache for /uploads; storefront revalidate 60 s, /store 30 s)
+- [x] docker-compose.prod.yml + Caddyfile + backup/restore scripts (smoke-tested locally in production mode, backup → damage → restore verified)
+- [x] README complete
+
+## Security review (phase 7, PLAN §9 + golden rules)
+
+| Check | How it is verified |
+| --- | --- |
+| Auth + CSRF on every admin mutation | `tests/security_test.go` walks the chi router: every `/admin/*` route → 401 without session; every mutation → 403 without `X-CSRF-Token` and 403 from a foreign `Origin` |
+| Public surface is fixed | route inventory test (12 public routes) |
+| No sensitive fields in public JSON | tracking/product/store/category responses scanned for full phones, notes, IPs, storage keys, screenshots, password/token hashes; tracking key allowlist test |
+| Rate limits | login 5/min, orders 10/h, payment 5/10 min, tracking 60/min, quote 60/min — tested with limits on; keyed by the proxy-resolved client IP |
+| Body limits | JSON 1 MB → 413 (tested on quote and orders), multipart 6 MB, images 5 MB / 6000 px, content sniffing (fake .png → 415) |
+| SQL | parameterized everywhere; sort columns via whitelist maps (`publicSorts`, `adminSorts`, report `periods`); `ILIKE` input escaped |
+| Cookies in production | `__Host-admin_session; Path=/; HttpOnly; Secure; SameSite=Lax`, HSTS, no CORS, dev origin refused (test + live prod smoke test) |
+| Secrets required in production | config refuses to start without `DATABASE_URL` / `CSRF_SECRET`, with the dev secret, or with an http site URL (tests) |
+| Generic errors | 500s return a generic message + request id; causes only in logs (tests); tokens masked in logs, query strings never logged |
+| Proxy trust | `X-Forwarded-For` only from `TRUSTED_PROXY_CIDRS` (prod: the compose subnet); Caddy overwrites client-sent XFF |
+| Dependencies | `govulncheck ./...` → no vulnerabilities (with toolchain go1.26.11; go1.26.4 stdlib had 19); `npm audit --omit=dev` → 0 |
+
+## Performance (phase 7, 5k products / 10k orders / 25k items, EXPLAIN ANALYZE)
+
+| Query | Plan | Time |
+| --- | --- | --- |
+| Storefront listing (newest, visible) | `products_active_created_idx` | 0.65 ms |
+| Search `ILIKE` | seq scan at 5k rows (cheaper); `products_name_trgm_idx` bitmap scan confirmed usable | 2.0 ms |
+| Admin order list + latest payment | `orders_created_at_idx` + **new** `payments_order_created_idx` (was a seq scan per row) | 0.8 ms |
+| Orders by status | index | 0.08 ms |
+| Admin search by phone/name/number | seq scan (OR with ILIKE) | 6.9 ms — acceptable; add trigram indexes on `orders` if it grows past ~100k |
+| Expiry job | `orders_pending_due_idx` | 0.04 ms |
+| Tracking lookup | `orders_tracking_token_hash_key` | 0.07 ms |
 
 ## Pinned versions (checked 2026-12-01)
 
@@ -139,7 +167,11 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - 2026-12-01 (phase 6): Cancelling an order needs a reason (422 `REASON_REQUIRED`), releases stock once, and closes a still-pending payment as REJECTED ("Order cancelled: <reason>") so it cannot hang forever. Verify/reject lock the order row first, then the payment row; a reviewed payment → 409 `PAYMENT_NOT_PENDING`.
 - 2026-12-01 (phase 6): Sales report: `period=day|week|month` (weeks start Monday), `from`/`to` are inclusive Asia/Dhaka dates (defaults: 30 days / 12 weeks / 12 months), zero-filled, max 400 daily buckets. Chart is a small CSS bar chart (no chart library dependency).
 - 2026-12-01 (phase 6): Admin images are uploaded one file per request (each request ≤ 6 MB, PLAN §8). Payment screenshots are shown with a plain `<img>` (cookie-protected, never through the Next image optimizer or any cache).
+- 2026-12-01 (phase 7): New migration `00002_payments_order_created_idx.sql` (index only; `00001_init.sql` untouched). `go.mod` pins `toolchain go1.26.11` so every build uses a patched standard library.
+- 2026-12-01 (phase 7): Production compose project is `bdshop-prod` (separate volumes from dev), fixed subnet `BDSHOP_SUBNET` (default 172.30.10.0/24) used as `TRUSTED_PROXY_CIDRS`; Postgres has no published port; Caddy serves `/uploads` from the storage volume read-only. `PUBLIC_SITE_URL` defaults to `https://$SITE_DOMAIN`.
+- 2026-12-01 (phase 7): E2E runs against the compose stack; its global setup seeds an empty catalog and creates a fresh admin with a random password via the real CLI.
 - 2026-12-01 (phase 3): Public category JSON has no internal ids (slug is the identifier); product cards keep `id` because the cart/order API needs `product_id` (PLAN §7).
 
 ## Known issues
 - Seed data has no orders, so "Best sellers" falls back to newest until real orders exist.
+- `make` is not installed on the development PC used to build this; the Makefile targets were verified by running their exact commands.

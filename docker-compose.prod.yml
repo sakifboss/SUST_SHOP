@@ -1,0 +1,99 @@
+# Production stack: Caddy (HTTPS) → web (Next.js) / api (Go) → postgres.
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Only Caddy publishes ports. Required in .env: SITE_DOMAIN, POSTGRES_PASSWORD, CSRF_SECRET.
+name: bdshop-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+      - "${CADDY_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - storage:/srv/storage:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+  api:
+    build:
+      context: ./services/api
+    restart: unless-stopped
+    command: ["-migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      API_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-bdshop}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-bdshop}?sslmode=disable
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET in .env (openssl rand -base64 48)}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://${SITE_DOMAIN}}
+      STORAGE_DIR: /data/storage
+      # Only the internal network (Caddy) may set X-Forwarded-For.
+      TRUSTED_PROXY_CIDRS: ${BDSHOP_SUBNET:-172.30.10.0/24}
+      EXPIRY_JOB_INTERVAL: ${EXPIRY_JOB_INTERVAL:-5m}
+    volumes:
+      - storage:/data/storage
+    logging: *logging
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        API_INTERNAL_URL: http://api:8080
+        NEXT_PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://${SITE_DOMAIN}}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      NEXT_PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://${SITE_DOMAIN}}
+    logging: *logging
+
+  postgres:
+    image: postgres:18.7-alpine3.24
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bdshop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-bdshop}
+      TZ: UTC
+    # No ports: the database is only reachable inside the compose network.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${BDSHOP_SUBNET:-172.30.10.0/24}
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:
