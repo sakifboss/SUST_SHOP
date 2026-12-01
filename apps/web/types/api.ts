@@ -94,3 +94,75 @@ export interface Quote {
 }
 
 export type ProductSort = "newest" | "price_asc" | "price_desc" | "best_selling";
+
+export type OrderStatus =
+  | "PENDING_PAYMENT"
+  | "PAYMENT_SUBMITTED"
+  | "PAYMENT_VERIFIED"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "PAYMENT_REJECTED";
+
+export type PaymentStatus = "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED";
+
+export interface OrderItem {
+  product_id: number;
+  name: string;
+  slug: string;
+  image_url: string | null;
+  unit_price_paisa: number;
+  quantity: number;
+  line_total_paisa: number;
+}
+
+/** POST /orders 201 response. tracking_token is only ever returned here. */
+export interface OrderCreated {
+  order_number: string;
+  tracking_token: string;
+  status: OrderStatus;
+  subtotal_paisa: number;
+  delivery_charge_paisa: number;
+  total_paisa: number;
+  payment_method: PaymentMethod;
+  payment_account: PaymentAccount;
+  payment_due_at: string;
+  items: OrderItem[];
+}
+
+export interface PaymentSubmitted {
+  order_number: string;
+  order_status: OrderStatus;
+  payment_status: PaymentStatus;
+  transaction_id: string;
+  amount_paisa: number;
+  submitted_at: string;
+}
+
+export interface TrackingPayment {
+  status: PaymentStatus;
+  transaction_id: string;
+  amount_paisa: number;
+  submitted_at: string;
+  rejection_reason: string | null;
+}
+
+/** GET /orders/track/{token} response (public view: masked phone, no notes or ids). */
+export interface Tracking {
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  timeline: { status: OrderStatus; created_at: string }[];
+  items: OrderItem[];
+  subtotal_paisa: number;
+  delivery_charge_paisa: number;
+  total_paisa: number;
+  customer_phone_masked: string;
+  district: string;
+  payment_method: PaymentMethod;
+  payment: TrackingPayment | null;
+  payment_account: PaymentAccount | null;
+  payment_due_at: string;
+}

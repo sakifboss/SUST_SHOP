@@ -36,6 +36,8 @@ func setup(t *testing.T) *fixture {
 	c.Put("/api/v1/admin/settings", map[string]any{
 		"business_name": "Shop", "delivery_charge_inside_dhaka_paisa": 6000, "delivery_charge_outside_dhaka_paisa": 12000,
 		"payment_window_hours": 24, "store_open": true,
+		"bkash_enabled": true, "bkash_number": "01812345678", "bkash_account_type": "PERSONAL",
+		"payment_instructions": "Send Money with your order number as reference.",
 	}).Expect(http.StatusOK)
 	return f
 }

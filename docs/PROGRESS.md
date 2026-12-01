@@ -10,7 +10,7 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | 2 | Project foundation + Docker + migrations | Done |
 | 3 | Admin auth + catalog APIs (backend) | Done |
 | 4 | Storefront: home, listing, details, search, cart | Done |
-| 5 | Checkout, payment submission, WhatsApp, tracking | Not started |
+| 5 | Checkout, payment submission, WhatsApp, tracking | Done |
 | 6 | Admin dashboard (all admin pages) | Not started |
 | 7 | Tests, security review, deploy, README | Not started |
 
@@ -45,12 +45,13 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - [x] Tests run and green (Go quote + seed tests; Vitest 57 tests); click-through at 375 px and 1280 px with zero console errors
 
 ### Phase 5 — Checkout & payment
-- [ ] Quote + order creation (transaction, locks, idempotency)
-- [ ] Payment submission (multipart, private screenshot)
-- [ ] Tracking endpoint + page, success page
-- [ ] WhatsApp link builder
-- [ ] Expiry job
-- [ ] Tests run and green (incl. concurrency test)
+- [x] Quote + order creation (one transaction, row locks in id order, snapshots, Crockford order number with retry, token hash only, Idempotency-Key, 10/hour/IP)
+- [x] Payment submission (multipart, TrxID normalize + duplicate check, private screenshot, → PAYMENT_SUBMITTED, 5/10 min/IP)
+- [x] Tracking endpoint (masked phone, no notes/ids, no-store, noindex) + page; /checkout; /order/success
+- [x] Status machine `CanTransition(from, to, actor)` + table test of all 324 combinations
+- [x] WhatsApp message builder (PLAN §10)
+- [x] Expiry job (ticker from cmd/api, SKIP LOCKED batches, stock released once, stops on shutdown)
+- [x] Tests run and green (Go: concurrency 10 parallel orders for stock 1 → exactly 1 created; Vitest 95); full browser checkout with seed data
 
 ### Phase 6 — Admin
 - [ ] Login, guard, sidebar/header
@@ -99,12 +100,16 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | POST | `/api/v1/admin/products/{id}/stock-adjustments` · GET `/admin/products/{id}/stock-movements` · GET `/admin/inventory/low-stock` | 3 |
 | GET/PUT | `/api/v1/admin/settings` · POST `/admin/settings/logo` | 3 |
 | POST | `/api/v1/checkout/quote` (60/min/IP, saves nothing) | 4 |
+| POST | `/api/v1/orders` (`Idempotency-Key` header, 10/hour/IP) | 5 |
+| POST | `/api/v1/orders/{tracking_token}/payment` (multipart, 5/10 min/IP) | 5 |
+| GET | `/api/v1/orders/track/{tracking_token}` (60/min/IP) | 5 |
 
 ## Web pages
 
 | Path | Phase |
 | --- | --- |
 | `/` · `/products` · `/categories/[slug]` · `/products/[slug]` · `/cart` | 4 |
+| `/checkout` · `/order/success` · `/order/track/[token]` | 5 |
 
 ## Decisions log
 - 2026-12-01: Money in integer paisa; two delivery rates (inside/outside Dhaka); rejection is terminal; 24 h payment window; feature-module Go layout; opaque sessions + HMAC CSRF.
@@ -122,8 +127,11 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - 2026-12-01 (phase 4): The quote accepts only `product_id` + `quantity` (+ `district`); unknown fields → 400. "Price changed" is detected in the browser by comparing the server unit price with the cart snapshot; the customer must accept the new price before checkout. Quote subtotal counts only orderable lines; `available_quantity` is only returned for `INSUFFICIENT_STOCK`.
 - 2026-12-01 (phase 4): `loading.tsx` skeletons live in the `(store)/(browse)` route group (home, /products). Product and category pages have no streaming boundary above them so `notFound()` returns a real HTTP 404 (with a loading boundary Next.js streams and the status is already 200).
 - 2026-12-01 (phase 4): Fonts: Geist (Latin) + Noto Sans Bengali, combined in `--font-sans`. Proceeding to checkout does not require a district on the cart page (the checkout form asks for it, prefilled from the cart).
+- 2026-12-01 (phase 5): Status machine actors: `CUSTOMER`, `ADMIN` (PATCH), `ADMIN_PAYMENT` (payment verify/reject endpoints), `SYSTEM` (expiry). Only `ADMIN_PAYMENT` can enter PAYMENT_VERIFIED / PAYMENT_REJECTED, so PATCH can never fake a payment decision. Stored `actor_type` is ADMIN for both admin actors.
+- 2026-12-01 (phase 5): `POST /orders` without a valid UUID `Idempotency-Key` → 400 `IDEMPOTENCY_KEY_REQUIRED`. Closed store → 409 `STORE_CLOSED`. Disabled method → 422 `payment_method: not_available`. A replay returns `order_number` but never the tracking token.
+- 2026-12-01 (phase 5): Payment after `payment_due_at` → 409 `PAYMENT_DEADLINE_PASSED` (even if the expiry job has not run yet). `amount_paisa` is stored as typed; a mismatch with the total is shown to the admin, not rejected. The tracking response includes the customer's own TrxID and amount (not the sender phone or screenshot).
+- 2026-12-01 (phase 5): Order number date uses Asia/Dhaka. The browser keeps the last order and up to 10 recent orders (number + token) in localStorage so /order/success survives a reload; the cart is cleared only after `201`. Idempotency-Key is generated once per checkout page and rotated only after a 422 (nothing was written).
 - 2026-12-01 (phase 3): Public category JSON has no internal ids (slug is the identifier); product cards keep `id` because the cart/order API needs `product_id` (PLAN §7).
 
 ## Known issues
-- Until phase 5, "Proceed to checkout" links to `/checkout`, which does not exist yet (404).
 - Seed data has no orders, so "Best sellers" falls back to newest until real orders exist.

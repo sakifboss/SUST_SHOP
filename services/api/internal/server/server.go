@@ -18,6 +18,7 @@ import (
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/config"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/inventory"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/order"
+	"github.com/sakifboss/SUST_SHOP/services/api/internal/payment"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/httpx"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/middleware"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/storage"
@@ -59,6 +60,7 @@ func New(d Deps) http.Handler {
 	catalogH := catalog.NewHandler(catalog.NewService(d.Pool, d.Storage))
 	inventoryH := inventory.NewHandler(inventory.NewService(d.Pool, d.Storage))
 	orderH := order.NewHandler(order.NewService(d.Pool, d.Storage, settingsSvc))
+	paymentH := payment.NewHandler(payment.NewService(d.Pool, d.Storage))
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -90,6 +92,9 @@ func New(d Deps) http.Handler {
 		r.Get("/products", catalogH.PublicProducts)
 		r.Get("/products/{slug}", catalogH.PublicProduct)
 		r.With(RateLimit(limits, 60, time.Minute)).Post("/checkout/quote", orderH.Quote)
+		r.With(RateLimit(limits, 10, time.Hour)).Post("/orders", orderH.Create)
+		r.With(middleware.NoStore, RateLimit(limits, 5, 10*time.Minute)).Post("/orders/{token}/payment", paymentH.Submit)
+		r.With(middleware.NoStore, RateLimit(limits, 60, time.Minute)).Get("/orders/track/{token}", orderH.Track)
 
 		// ---- admin ----
 		r.Route("/admin", func(r chi.Router) {

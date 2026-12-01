@@ -19,9 +19,11 @@ import (
 	_ "time/tzdata" // Asia/Dhaka must work in a scratch image.
 
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/config"
+	"github.com/sakifboss/SUST_SHOP/services/api/internal/order"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/database"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/storage"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/server"
+	"github.com/sakifboss/SUST_SHOP/services/api/internal/settings"
 )
 
 func main() {
@@ -88,6 +90,14 @@ func run(migrate bool) error {
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 	}
 
+	// Unpaid-order expiry job (PLAN §6.6); stops when ctx is cancelled on shutdown.
+	jobDone := make(chan struct{})
+	go func() {
+		defer close(jobDone)
+		orders := order.NewService(pool, store, settings.NewService(pool, store))
+		orders.RunExpiryJob(ctx, cfg.ExpiryJobInterval, logger)
+	}()
+
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("api listening", "addr", srv.Addr, "env", cfg.Env)
@@ -108,6 +118,10 @@ func run(migrate bool) error {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("graceful shutdown: %w", err)
+	}
+	select {
+	case <-jobDone:
+	case <-shutdownCtx.Done():
 	}
 	logger.Info("shutdown complete")
 	return nil
