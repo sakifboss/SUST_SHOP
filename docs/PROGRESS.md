@@ -11,7 +11,7 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | 3 | Admin auth + catalog APIs (backend) | Done |
 | 4 | Storefront: home, listing, details, search, cart | Done |
 | 5 | Checkout, payment submission, WhatsApp, tracking | Done |
-| 6 | Admin dashboard (all admin pages) | Not started |
+| 6 | Admin dashboard (all admin pages) | Done |
 | 7 | Tests, security review, deploy, README | Not started |
 
 ## Phase checklists
@@ -54,13 +54,13 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - [x] Tests run and green (Go: concurrency 10 parallel orders for stock 1 → exactly 1 created; Vitest 95); full browser checkout with seed data
 
 ### Phase 6 — Admin
-- [ ] Login, guard, sidebar/header
-- [ ] Dashboard stats
-- [ ] Products, categories, inventory pages
-- [ ] Orders list/details/status
-- [ ] Payments verify/reject + screenshot
-- [ ] Settings, reports
-- [ ] Tests run and green
+- [x] Login, guard (redirect with safe `next`), sidebar/header (mobile sheet), logout; CSRF token in memory from /auth/me
+- [x] Dashboard stats + recent orders + payments waiting for verification
+- [x] Products (DataTable, filters, low-stock badge, create/edit, taka→paisa, images upload/reorder/delete, stock adjustment + history, archive), categories (tree, dialog, image, activate, delete with 409 message)
+- [x] Orders list (search, status, Dhaka date range) / details (items, payments, timeline with notes, allowed next statuses only, cancel with reason, new tracking link, call/WhatsApp customer)
+- [x] Payments verify / verify & confirm / reject (reason), screenshot viewer, amount mismatch highlight + acknowledgement, "check your own account" reminder
+- [x] Settings (all fields, logo, delivery charges in taka, payment numbers/types/instructions, store open/closed), reports (day/week/month chart, totals, top products)
+- [x] Tests run and green (Go: every PATCH pair, verify/reject, stats, Dhaka buckets, screenshot auth; Vitest 107); browser click-through of every admin page with zero console errors
 
 ### Phase 7 — Hardening & deploy
 - [ ] Full test suite + E2E checkout green
@@ -103,6 +103,9 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | POST | `/api/v1/orders` (`Idempotency-Key` header, 10/hour/IP) | 5 |
 | POST | `/api/v1/orders/{tracking_token}/payment` (multipart, 5/10 min/IP) | 5 |
 | GET | `/api/v1/orders/track/{tracking_token}` (60/min/IP) | 5 |
+| GET | `/api/v1/admin/orders` · GET `/admin/orders/{id}` · PATCH `/admin/orders/{id}/status` · POST `/admin/orders/{id}/tracking-link` | 6 |
+| GET | `/api/v1/admin/payments` · GET `/admin/payments/{id}` · GET `/admin/payments/{id}/screenshot` · POST `.../verify` · POST `.../reject` | 6 |
+| GET | `/api/v1/admin/dashboard/stats` · `/admin/reports/sales` · `/admin/reports/top-products` | 6 |
 
 ## Web pages
 
@@ -110,6 +113,7 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | --- | --- |
 | `/` · `/products` · `/categories/[slug]` · `/products/[slug]` · `/cart` | 4 |
 | `/checkout` · `/order/success` · `/order/track/[token]` | 5 |
+| `/admin/login` · `/admin` · `/admin/orders` · `/admin/orders/[id]` · `/admin/payments` · `/admin/products` · `/admin/products/create` · `/admin/products/[id]/edit` · `/admin/categories` · `/admin/settings` · `/admin/reports` | 6 |
 
 ## Decisions log
 - 2026-12-01: Money in integer paisa; two delivery rates (inside/outside Dhaka); rejection is terminal; 24 h payment window; feature-module Go layout; opaque sessions + HMAC CSRF.
@@ -131,6 +135,10 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - 2026-12-01 (phase 5): `POST /orders` without a valid UUID `Idempotency-Key` → 400 `IDEMPOTENCY_KEY_REQUIRED`. Closed store → 409 `STORE_CLOSED`. Disabled method → 422 `payment_method: not_available`. A replay returns `order_number` but never the tracking token.
 - 2026-12-01 (phase 5): Payment after `payment_due_at` → 409 `PAYMENT_DEADLINE_PASSED` (even if the expiry job has not run yet). `amount_paisa` is stored as typed; a mismatch with the total is shown to the admin, not rejected. The tracking response includes the customer's own TrxID and amount (not the sender phone or screenshot).
 - 2026-12-01 (phase 5): Order number date uses Asia/Dhaka. The browser keeps the last order and up to 10 recent orders (number + token) in localStorage so /order/success survives a reload; the cart is cleared only after `201`. Idempotency-Key is generated once per checkout page and rotated only after a 422 (nothing was written).
+- 2026-12-01 (phase 6): Admin UI is English-only (the shop owner's tool); order status badges reuse the storefront translations. Customer-facing text stays fully en/bn.
+- 2026-12-01 (phase 6): Cancelling an order needs a reason (422 `REASON_REQUIRED`), releases stock once, and closes a still-pending payment as REJECTED ("Order cancelled: <reason>") so it cannot hang forever. Verify/reject lock the order row first, then the payment row; a reviewed payment → 409 `PAYMENT_NOT_PENDING`.
+- 2026-12-01 (phase 6): Sales report: `period=day|week|month` (weeks start Monday), `from`/`to` are inclusive Asia/Dhaka dates (defaults: 30 days / 12 weeks / 12 months), zero-filled, max 400 daily buckets. Chart is a small CSS bar chart (no chart library dependency).
+- 2026-12-01 (phase 6): Admin images are uploaded one file per request (each request ≤ 6 MB, PLAN §8). Payment screenshots are shown with a plain `<img>` (cookie-protected, never through the Next image optimizer or any cache).
 - 2026-12-01 (phase 3): Public category JSON has no internal ids (slug is the identifier); product cards keep `id` because the cart/order API needs `product_id` (PLAN §7).
 
 ## Known issues
