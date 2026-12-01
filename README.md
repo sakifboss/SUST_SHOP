@@ -145,6 +145,9 @@ make e2e         # cd apps/web && npx playwright test (needs: make up; first tim
 
 ## Deploy on a VPS (step by step)
 
+> Just want a free demo link (Neon + Render + Vercel, no server)? See [docs/DEPLOY-FREE.md](docs/DEPLOY-FREE.md).
+> That setup is for demos only; use the VPS steps below for a real shop.
+
 Target: Ubuntu 24.04, 2 GB RAM, Docker Engine with the compose plugin.
 
 1. **DNS** — point an `A` record for your domain (and `www`) to the server's IP.
