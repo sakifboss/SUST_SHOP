@@ -10,6 +10,12 @@ const REVALIDATE = 60;
 
 export const getStore = cache(async (): Promise<Store> => apiData<Store>("/api/v1/store", { next: { revalidate: 30 } }));
 
+/**
+ * Uncached settings for pages where a stale value is wrong, not just old:
+ * checkout must show exactly the payment methods and open/closed state the owner set now.
+ */
+export const getStoreFresh = cache(async (): Promise<Store> => apiData<Store>("/api/v1/store", { cache: "no-store" }));
+
 export const getCategories = cache(
   async (): Promise<Category[]> => apiData<Category[]>("/api/v1/categories", { next: { revalidate: REVALIDATE } }),
 );

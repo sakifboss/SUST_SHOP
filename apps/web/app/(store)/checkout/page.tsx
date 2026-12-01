@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
-import { getStore } from "@/services/catalog";
+import { getStoreFresh } from "@/services/catalog";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("checkout");
@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CheckoutPage() {
   const t = await getTranslations("checkout");
-  const store = await getStore();
+  const store = await getStoreFresh();
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6">
       <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
