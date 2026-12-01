@@ -22,6 +22,7 @@ import (
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/httpx"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/middleware"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/storage"
+	"github.com/sakifboss/SUST_SHOP/services/api/internal/report"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/settings"
 )
 
@@ -59,7 +60,8 @@ func New(d Deps) http.Handler {
 	settingsH := settings.NewHandler(settingsSvc)
 	catalogH := catalog.NewHandler(catalog.NewService(d.Pool, d.Storage))
 	inventoryH := inventory.NewHandler(inventory.NewService(d.Pool, d.Storage))
-	orderH := order.NewHandler(order.NewService(d.Pool, d.Storage, settingsSvc))
+	orderH := order.NewHandler(order.NewService(d.Pool, d.Storage, settingsSvc).WithSiteURL(cfg.PublicSiteURL))
+	reportH := report.NewHandler(report.NewService(d.Pool))
 	paymentH := payment.NewHandler(payment.NewService(d.Pool, d.Storage))
 
 	r := chi.NewRouter()
@@ -125,6 +127,21 @@ func New(d Deps) http.Handler {
 				r.Post("/products/{id}/stock-adjustments", inventoryH.Adjust)
 				r.Get("/products/{id}/stock-movements", inventoryH.Movements)
 				r.Get("/inventory/low-stock", inventoryH.LowStock)
+
+				r.Get("/orders", orderH.AdminList)
+				r.Get("/orders/{id}", orderH.AdminGet)
+				r.Patch("/orders/{id}/status", orderH.AdminChangeStatus)
+				r.Post("/orders/{id}/tracking-link", orderH.AdminTrackingLink)
+
+				r.Get("/payments", paymentH.AdminList)
+				r.Get("/payments/{id}", paymentH.AdminGet)
+				r.Get("/payments/{id}/screenshot", paymentH.AdminScreenshot)
+				r.Post("/payments/{id}/verify", paymentH.AdminVerify)
+				r.Post("/payments/{id}/reject", paymentH.AdminReject)
+
+				r.Get("/dashboard/stats", reportH.Stats)
+				r.Get("/reports/sales", reportH.Sales)
+				r.Get("/reports/top-products", reportH.TopProducts)
 
 				r.Get("/settings", settingsH.AdminGet)
 				r.Put("/settings", settingsH.AdminUpdate)

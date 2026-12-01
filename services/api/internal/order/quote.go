@@ -51,6 +51,7 @@ type Service struct {
 	pool     *pgxpool.Pool
 	store    storage.Storage
 	settings *settings.Service
+	siteURL  string
 }
 
 // NewService creates the order service.
