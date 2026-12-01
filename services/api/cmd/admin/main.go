@@ -3,6 +3,7 @@
 //	admin migrate up|down|status
 //	admin create-admin --email a@b.c --username owner --name "Full Name"
 //	admin seed   (refuses to run when APP_ENV=production)
+//	admin seed-remote --site https://shop.example --username owner
 package main
 
 import (
@@ -21,6 +22,8 @@ const usage = `Usage:
   admin migrate up|down|status
   admin create-admin --email EMAIL --username USERNAME --name "FULL NAME"
   admin seed                (development only: demo categories, products, settings)
+  admin seed-remote --site URL --username USER
+                            (add the demo catalog to a running shop through its admin API)
 `
 
 func main() {
@@ -39,6 +42,8 @@ func main() {
 		err = runCreateAdmin(ctx, os.Args[2:])
 	case "seed":
 		err = runSeed(ctx)
+	case "seed-remote":
+		err = runSeedRemote(ctx, os.Args[2:])
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 		return

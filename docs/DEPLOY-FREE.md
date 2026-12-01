@@ -79,7 +79,8 @@ go run ./cmd/admin create-admin --email you@example.com --username owner --name 
 ```
 
 > Do **not** run `seed` against Neon. It saves the product pictures on your PC, not on Render,
-> so every product would show a broken image. You will add products by hand in Step 6.
+> so every product would show a broken image. For demo products use `seed-remote` in Step 6:
+> it uploads through the website, so the pictures land on Render.
 
 Close PowerShell when done (so the database password does not stay in that window).
 
@@ -167,8 +168,15 @@ If these two do not match, admin login and every admin button fail with **403**.
 1. Open `https://<your-project>.vercel.app/admin/login` and log in with the admin you made in Step 2.
 2. **Settings**: shop name, phone, WhatsApp number, bKash number, Nagad number, delivery charges
    (inside / outside Dhaka). Make sure the store is **open**. Save.
-3. **Categories**: add 2–3 (for example *Electronics*, *Books*, *Fashion*).
-4. **Products**: add 5–6 products with a price, stock and **one picture each**.
+3. **Demo products in one command** (optional, 2 minutes). On your PC, in PowerShell:
+   ```powershell
+   cd C:\Users\HP\Downloads\SUST_SHOP\services\api
+   go run ./cmd/admin seed-remote --site https://<your-project>.vercel.app --username owner
+   ```
+   It asks for your admin password, logs in like the browser does, and adds 15 categories and
+   30 products with pictures. It only adds what is missing, so running it again is safe.
+4. **Your own categories and products** (optional): add them in **Categories** and **Products**,
+   with a price, stock and **one picture each**.
    Keep each picture **under 4 MB** (Vercel may reject bigger uploads on the way to the API).
 5. Open the shop home page in another browser (or incognito) and do one full test:
    add to cart → checkout → pay with a fake TrxID (e.g. `TEST12345`) → open the tracking link →
@@ -195,7 +203,11 @@ The free 100 hours last about **2 weeks** of non-stop pinging. So:
 
 - [ ] UptimeRobot monitor is **ON** (since the day before).
 - [ ] 30 minutes before: open the website; check that product pictures show.
-      If any picture is broken, Render restarted: re-upload those pictures in **Admin → Products**.
+      If pictures are broken, Render restarted. Demo pictures come back with one command
+      (your own products' pictures must be re-uploaded in **Admin → Products**):
+      ```powershell
+      go run ./cmd/admin seed-remote --site https://<your-project>.vercel.app --username owner --refresh-images
+      ```
 - [ ] Do one test order (Step 6.5) so you know everything works.
 - [ ] Don't push new code to GitHub on the demo day: every push redeploys Render and deletes the pictures.
 
@@ -220,7 +232,7 @@ If you added a **new migration file**, run it against Neon from your PC first (S
 | Admin login: **403** | `PUBLIC_SITE_URL` (Render) is not exactly your Vercel URL. Fix it as in Step 5. |
 | Admin login: **401** wrong username or password | Run `create-admin` again with a different username (Step 2), or check Caps Lock. 5 wrong tries locks the account for 15 minutes. |
 | **429 Too Many Requests** | Rate limit. On Render every visitor looks like the same address, so limits are shared. Wait one minute. |
-| Product pictures broken | Render restarted, slept or redeployed and lost the files. Re-upload the pictures. |
+| Product pictures broken | Render restarted, slept or redeployed and lost the files. Demo products: run `seed-remote ... --refresh-images`. Your own products: re-upload the pictures. |
 | Upload fails for a big picture | Use an image under 4 MB (resize or compress it first). |
 | Site was fine, now everything fails at month end | A free limit ran out (Neon 100 hours, or Render 750 hours). Neon's dashboard shows usage. It resets next month. |
 

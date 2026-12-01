@@ -96,6 +96,9 @@ cd apps/web && npm install && npm run dev    # http://localhost:3000 (proxies /a
 make up / make down / make logs   start (background) / stop (data kept) / follow logs
 make migrate-up | migrate-down | migrate-status
 make seed                         demo data (development only, empty catalog only)
+go run ./cmd/admin seed-remote --site https://your-shop.example --username owner [--refresh-images]
+                                  (from services/api) add the same demo catalog to a RUNNING shop
+                                  through its admin API; asks for the password; safe to re-run
 make test                         Go tests + web unit tests
 make test-api                     Go tests (unit + integration, real Postgres)
 make test-web                     Vitest
