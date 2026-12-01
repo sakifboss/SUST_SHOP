@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "title": "BD Shop",
+    "description": "Shop groceries, fashion, electronics and daily essentials online. Pay with bKash or Nagad."
+  },
+  "home": {
+    "placeholderTitle": "Welcome to BD Shop",
+    "placeholderBody": "The storefront is coming soon."
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you are looking for does not exist or was moved.",
+    "genericTitle": "Something went wrong",
+    "genericBody": "Please try again. If the problem continues, contact us.",
+    "retry": "Try again",
+    "goHome": "Go to home page"
+  }
+}
