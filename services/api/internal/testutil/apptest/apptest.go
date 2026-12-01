@@ -44,6 +44,17 @@ type Option func(*server.Deps)
 // WithRateLimits enables the real rate limiters (off by default in tests).
 func WithRateLimits() Option { return func(d *server.Deps) { d.DisableRateLimits = false } }
 
+// ProdOrigin is the site origin used by WithProduction.
+const ProdOrigin = "https://shop.example.com"
+
+// WithProduction runs the router with production settings (Secure __Host- cookie, no CORS, HSTS).
+func WithProduction() Option {
+	return func(d *server.Deps) {
+		d.Config.Env = config.EnvProduction
+		d.Config.PublicSiteURL = ProdOrigin
+	}
+}
+
 // New starts an app on a fresh database.
 func New(t testing.TB, opts ...Option) *App {
 	t.Helper()
