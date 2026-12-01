@@ -6,6 +6,8 @@ set -eu
 DB_FILE="${1:?usage: restore.sh <db-*.dump> [storage-*.tar.gz]}"
 FILES_FILE="${2:-}"
 COMPOSE="${COMPOSE:-docker compose -f docker-compose.prod.yml --env-file .env}"
+# Named volume holding uploads: "<compose project name>_storage" (the project is "bdshop-prod").
+STORAGE_VOLUME="${STORAGE_VOLUME:-bdshop-prod_storage}"
 
 [ -s "$DB_FILE" ] || { echo "not found or empty: $DB_FILE" >&2; exit 1; }
 printf 'This will REPLACE the database%s. Type "restore" to continue: ' "${FILES_FILE:+ and all uploaded files}"
@@ -23,7 +25,7 @@ if [ -n "$FILES_FILE" ]; then
   [ -s "$FILES_FILE" ] || { echo "not found or empty: $FILES_FILE" >&2; exit 1; }
   echo "restoring uploads from $FILES_FILE"
   # A throw-away container with the storage volume mounted read-write (the api image has no shell).
-  $COMPOSE run --rm --no-deps -T --entrypoint sh -v "$($COMPOSE config --volumes >/dev/null; echo bdshop-prod_storage):/restore" caddy \
+  $COMPOSE run --rm --no-deps -T --entrypoint sh -v "$STORAGE_VOLUME:/restore" caddy \
     -c 'find /restore -mindepth 1 -delete && tar xzf - -C /restore && chown -R 65532:65532 /restore' < "$FILES_FILE"
 fi
 
