@@ -116,11 +116,11 @@ Close PowerShell when done (so the database password does not stay in that windo
    ```
    Copy the whole output. Never reuse the dev value from `.env.example`; production refuses to start with it.
 
-5. **Advanced → Health Check Path**: `/api/health`
+5. **Advanced → Health Check Path**: `/api/v1/health`
 6. Click **Deploy Web Service**. The first build takes 3–6 minutes.
 7. When the log shows `Your service is live`, open in your browser:
    ```
-   https://sust-shop-api.onrender.com/api/health
+   https://sust-shop-api.onrender.com/api/v1/health
    ```
    You must see: `{"data":{"status":"ok"}}`.
    Copy your exact Render URL (top of the Render page). This is your **API URL**.
@@ -182,7 +182,7 @@ Render sleeps after 15 minutes without visitors, and **every sleep deletes the u
 A free pinger keeps it awake:
 
 1. Go to **https://uptimerobot.com** → sign up (free).
-2. **New monitor** → type **HTTP(s)** → URL `https://<your-api>.onrender.com/api/health` → interval **5 minutes** → Create.
+2. **New monitor** → type **HTTP(s)** → URL `https://<your-api>.onrender.com/api/v1/health` → interval **5 minutes** → Create.
 
 Each ping also wakes the Neon database, and it then uses about **6 compute-hours per day**.
 The free 100 hours last about **2 weeks** of non-stop pinging. So:
@@ -215,7 +215,7 @@ If you added a **new migration file**, run it against Neon from your PC first (S
 | Render build fails | Open the Render **Logs** tab. Check Root Directory = `services/api` and Language = Docker. Send me the red lines. |
 | Render log: `CSRF_SECRET ...` or `PUBLIC_SITE_URL ...` | Production checks its settings. `CSRF_SECRET` must be your own random value; `PUBLIC_SITE_URL` must start with `https://`. |
 | Render log: `connect` / `password authentication failed` | `DATABASE_URL` is wrong. Copy it again from Neon (pooling **off**). No spaces or quotes around it. |
-| `/api/health` shows `503` | The API runs but cannot reach Neon. Same fix as above; also check the Neon project is not suspended (Neon dashboard). |
+| `/api/v1/health` shows `503` | The API runs but cannot reach Neon. Same fix as above; also check the Neon project is not suspended (Neon dashboard). |
 | Website opens but says it can't load products / 500 error | `API_INTERNAL_URL` on Vercel is wrong or Render is still waking up. Wait 1 minute and reload. If you changed `API_INTERNAL_URL`, you must **Redeploy** Vercel. |
 | Admin login: **403** | `PUBLIC_SITE_URL` (Render) is not exactly your Vercel URL. Fix it as in Step 5. |
 | Admin login: **401** wrong username or password | Run `create-admin` again with a different username (Step 2), or check Caps Lock. 5 wrong tries locks the account for 15 minutes. |
