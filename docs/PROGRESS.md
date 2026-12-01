@@ -9,7 +9,7 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | 1 | Architecture, schema, API plan | Done (see PLAN.md, migration tested on PostgreSQL 16) |
 | 2 | Project foundation + Docker + migrations | Done |
 | 3 | Admin auth + catalog APIs (backend) | Done |
-| 4 | Storefront: home, listing, details, search, cart | Not started |
+| 4 | Storefront: home, listing, details, search, cart | Done |
 | 5 | Checkout, payment submission, WhatsApp, tracking | Not started |
 | 6 | Admin dashboard (all admin pages) | Not started |
 | 7 | Tests, security review, deploy, README | Not started |
@@ -36,12 +36,13 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - [x] Tests run and green (`go test ./...`, 12 packages, real Postgres)
 
 ### Phase 4 — Storefront
-- [ ] Layout, Header, Footer, Navbar, SearchBar, WhatsApp button
-- [ ] Home sections
-- [ ] /products, /categories/[slug], /products/[slug]
-- [ ] Cart store, CartDrawer, /cart, quote endpoint used
-- [ ] Skeleton, empty, error states; i18n labels
-- [ ] Tests run and green
+- [x] `cmd/admin seed` (9 brief categories + 6 sub-categories, 30 BD products incl. sale / low stock / out of stock / Bangla names, generated images, settings; refuses production and non-empty catalogs)
+- [x] Layout, Header, Footer, Navbar, SearchBar, WhatsApp button, store-closed banner, language switch (en/bn cookie)
+- [x] Home sections (hero, categories, best sellers, featured, promo, new arrivals, discounts)
+- [x] /products, /categories/[slug], /products/[slug] (gallery, related, generateMetadata), real 404s
+- [x] Cart store (Zustand + localStorage), CartDrawer, /cart with `POST /checkout/quote` (problems + fix actions, district delivery)
+- [x] Skeleton, empty, error states; every UI string via next-intl (116 keys, en = bn)
+- [x] Tests run and green (Go quote + seed tests; Vitest 57 tests); click-through at 375 px and 1280 px with zero console errors
 
 ### Phase 5 — Checkout & payment
 - [ ] Quote + order creation (transaction, locks, idempotency)
@@ -97,6 +98,13 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | POST | `/api/v1/admin/products/{id}/images` · DELETE `/admin/products/{id}/images/{imageId}` · PATCH `/admin/products/{id}/images/order` | 3 |
 | POST | `/api/v1/admin/products/{id}/stock-adjustments` · GET `/admin/products/{id}/stock-movements` · GET `/admin/inventory/low-stock` | 3 |
 | GET/PUT | `/api/v1/admin/settings` · POST `/admin/settings/logo` | 3 |
+| POST | `/api/v1/checkout/quote` (60/min/IP, saves nothing) | 4 |
+
+## Web pages
+
+| Path | Phase |
+| --- | --- |
+| `/` · `/products` · `/categories/[slug]` · `/products/[slug]` · `/cart` | 4 |
 
 ## Decisions log
 - 2026-12-01: Money in integer paisa; two delivery rates (inside/outside Dhaka); rejection is terminal; 24 h payment window; feature-module Go layout; opaque sessions + HMAC CSRF.
@@ -111,7 +119,11 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - 2026-12-01 (phase 3): Non-Latin category names get `c-<random6>` slugs (products use `p-<random6>` per PLAN). Auto slugs get `-2`, `-3`… on conflict; an explicitly typed slug that is taken → `409 SLUG_TAKEN`. PUT without `slug` keeps the current slug (links do not break on rename).
 - 2026-12-01 (phase 3): Upload fields: `image` (single: category, logo) and `images` (one or more, product). Max 10 images per product. The first image (sort_order 0) is the primary image. Deleted image files are kept if an order item snapshot still references them.
 - 2026-12-01 (phase 3): `PUT /admin/products/{id}` with `stock_quantity` → 422 `use_stock_adjustment`. Stock adjustment `note` is required. Product list `discount_percent` is floored (never overstates a discount).
+- 2026-12-01 (phase 4): The quote accepts only `product_id` + `quantity` (+ `district`); unknown fields → 400. "Price changed" is detected in the browser by comparing the server unit price with the cart snapshot; the customer must accept the new price before checkout. Quote subtotal counts only orderable lines; `available_quantity` is only returned for `INSUFFICIENT_STOCK`.
+- 2026-12-01 (phase 4): `loading.tsx` skeletons live in the `(store)/(browse)` route group (home, /products). Product and category pages have no streaming boundary above them so `notFound()` returns a real HTTP 404 (with a loading boundary Next.js streams and the status is already 200).
+- 2026-12-01 (phase 4): Fonts: Geist (Latin) + Noto Sans Bengali, combined in `--font-sans`. Proceeding to checkout does not require a district on the cart page (the checkout form asks for it, prefilled from the cart).
 - 2026-12-01 (phase 3): Public category JSON has no internal ids (slug is the identifier); product cards keep `id` because the cart/order API needs `product_id` (PLAN §7).
 
 ## Known issues
-(none yet)
+- Until phase 5, "Proceed to checkout" links to `/checkout`, which does not exist yet (404).
+- Seed data has no orders, so "Best sellers" falls back to newest until real orders exist.

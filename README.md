@@ -40,7 +40,17 @@ make create-admin EMAIL=owner@example.com USERNAME=owner NAME="Shop Owner"
 You are asked for the password twice (not shown on screen, minimum 12 characters).
 There is no default admin and no default password.
 
-### 3. Hot-reload development (optional)
+### 3. Demo data (optional, development only)
+
+```sh
+make seed     # = docker compose exec api /app/admin seed
+```
+
+Loads 9 categories (+ sub-categories), 30 products with placeholder images, and store settings
+(bKash/Nagad numbers, delivery charges). It only runs on an empty catalog and refuses `APP_ENV=production`.
+To start over: `make clean && make up && make seed` (this deletes the local database and uploads).
+
+### 4. Hot-reload development (optional)
 
 ```sh
 make db                                   # only postgres in Docker
@@ -54,6 +64,7 @@ cd apps/web && npm install && npm run dev # http://localhost:3000, /api/* is pro
 make up / make down        start in background / stop (data is kept)
 make logs                  follow logs
 make migrate-up            apply migrations       (also: migrate-down, migrate-status)
+make seed                  demo categories, products and settings (dev only)
 make test                  Go tests + web unit tests
 make test-api              Go tests only (starts postgres, uses TEST_DATABASE_URL)
 make test-web              Vitest

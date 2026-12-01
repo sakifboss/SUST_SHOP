@@ -2,6 +2,7 @@
 //
 //	admin migrate up|down|status
 //	admin create-admin --email a@b.c --username owner --name "Full Name"
+//	admin seed   (refuses to run when APP_ENV=production)
 package main
 
 import (
@@ -19,6 +20,7 @@ import (
 const usage = `Usage:
   admin migrate up|down|status
   admin create-admin --email EMAIL --username USERNAME --name "FULL NAME"
+  admin seed                (development only: demo categories, products, settings)
 `
 
 func main() {
@@ -35,6 +37,8 @@ func main() {
 		err = runMigrate(ctx, os.Args[2:])
 	case "create-admin":
 		err = runCreateAdmin(ctx, os.Args[2:])
+	case "seed":
+		err = runSeed(ctx)
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 		return

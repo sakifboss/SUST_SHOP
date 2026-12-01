@@ -8,7 +8,7 @@ export TEST_DATABASE_URL
 # Stop Git Bash (MSYS) on Windows from rewriting container paths like /app/admin.
 export MSYS_NO_PATHCONV := 1
 
-.PHONY: help dev up down logs ps db migrate-up migrate-down migrate-status create-admin \
+.PHONY: help dev up down logs ps db migrate-up migrate-down migrate-status create-admin seed \
         test test-api test-web e2e lint build clean
 
 help: ## Show this help
@@ -45,6 +45,9 @@ create-admin: ## Create an admin: make create-admin EMAIL=a@b.com USERNAME=owner
 	@test -n "$(EMAIL)" && test -n "$(USERNAME)" && test -n "$(NAME)" || \
 		{ echo 'usage: make create-admin EMAIL=you@example.com USERNAME=owner NAME="Your Name"'; exit 2; }
 	$(COMPOSE) exec api /app/admin create-admin --email "$(EMAIL)" --username "$(USERNAME)" --name "$(NAME)"
+
+seed: ## Load demo categories, products and settings (dev only, empty catalog)
+	$(COMPOSE) exec api /app/admin seed
 
 test: test-api test-web ## Go tests + web unit tests
 

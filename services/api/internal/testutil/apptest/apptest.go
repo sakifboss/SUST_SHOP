@@ -249,7 +249,9 @@ func (c *Client) Post(path string, body any) *Response { return c.Request(http.M
 func (c *Client) Put(path string, body any) *Response { return c.Request(http.MethodPut, path, body) }
 
 // Patch is Request(PATCH).
-func (c *Client) Patch(path string, body any) *Response { return c.Request(http.MethodPatch, path, body) }
+func (c *Client) Patch(path string, body any) *Response {
+	return c.Request(http.MethodPatch, path, body)
+}
 
 // Delete is Request(DELETE).
 func (c *Client) Delete(path string) *Response { return c.Request(http.MethodDelete, path, nil) }

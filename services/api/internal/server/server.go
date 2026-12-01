@@ -17,6 +17,7 @@ import (
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/catalog"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/config"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/inventory"
+	"github.com/sakifboss/SUST_SHOP/services/api/internal/order"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/httpx"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/middleware"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/storage"
@@ -57,6 +58,7 @@ func New(d Deps) http.Handler {
 	settingsH := settings.NewHandler(settingsSvc)
 	catalogH := catalog.NewHandler(catalog.NewService(d.Pool, d.Storage))
 	inventoryH := inventory.NewHandler(inventory.NewService(d.Pool, d.Storage))
+	orderH := order.NewHandler(order.NewService(d.Pool, d.Storage, settingsSvc))
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -87,6 +89,7 @@ func New(d Deps) http.Handler {
 		r.Get("/categories/{slug}", catalogH.PublicCategory)
 		r.Get("/products", catalogH.PublicProducts)
 		r.Get("/products/{slug}", catalogH.PublicProduct)
+		r.With(RateLimit(limits, 60, time.Minute)).Post("/checkout/quote", orderH.Quote)
 
 		// ---- admin ----
 		r.Route("/admin", func(r chi.Router) {
