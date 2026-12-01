@@ -43,3 +43,33 @@ func ClientIPPtr(ctx context.Context) *string {
 	s := ip.String()
 	return &s
 }
+
+const (
+	adminIDKey ctxKey = iota + 100
+	userAgentKey
+)
+
+// WithAdminID stores the authenticated admin's id.
+func WithAdminID(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, adminIDKey, id)
+}
+
+// AdminID returns the authenticated admin's id (0 if none).
+func AdminID(ctx context.Context) int64 {
+	id, _ := ctx.Value(adminIDKey).(int64)
+	return id
+}
+
+// WithUserAgent stores the (truncated) User-Agent header.
+func WithUserAgent(ctx context.Context, ua string) context.Context {
+	if len(ua) > 512 {
+		ua = ua[:512]
+	}
+	return context.WithValue(ctx, userAgentKey, ua)
+}
+
+// UserAgent returns the stored User-Agent ("" if none).
+func UserAgent(ctx context.Context) string {
+	ua, _ := ctx.Value(userAgentKey).(string)
+	return ua
+}

@@ -70,6 +70,27 @@ cd services/api; $env:TEST_DATABASE_URL="postgres://bdshop:bdshop@localhost:5433
 cd apps/web; npm test
 ```
 
+## API quick start (curl)
+
+Admin requests need the session cookie, the `X-CSRF-Token` header (from login or `/auth/me`) and an allowed `Origin`.
+
+```sh
+API=http://localhost:8080/api/v1
+# 1. login (stores the cookie in jar.txt, prints the csrf_token)
+curl -c jar.txt -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d '{"login":"owner","password":"<your password>"}' $API/admin/auth/login
+CSRF=<csrf_token from the response>
+H="-b jar.txt -H Origin:http://localhost:3000 -H X-CSRF-Token:$CSRF"
+
+# 2. create a category
+curl $H -H 'Content-Type: application/json' -d '{"name":"Grocery"}' $API/admin/categories
+# 3. create a product (prices are integer paisa: 450.00 taka = 45000)
+curl $H -H 'Content-Type: application/json' -d '{"category_id":1,"name":"Miniket Rice 5kg","regular_price_paisa":45000,"sale_price_paisa":42000,"stock_quantity":25}' $API/admin/products
+# 4. upload images (JPEG/PNG/WebP, max 5 MB each)
+curl $H -F "images=@rice.jpg" $API/admin/products/1/images
+# 5. list products (public)
+curl "$API/products?q=rice&sort=price_asc&page=1&page_size=20"
+```
+
 ## Tests
 
 Go tests run against a real PostgreSQL. `TEST_DATABASE_URL` points at a maintenance database

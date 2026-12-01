@@ -8,7 +8,7 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | --- | --- | --- |
 | 1 | Architecture, schema, API plan | Done (see PLAN.md, migration tested on PostgreSQL 16) |
 | 2 | Project foundation + Docker + migrations | Done |
-| 3 | Admin auth + catalog APIs (backend) | Not started |
+| 3 | Admin auth + catalog APIs (backend) | Done |
 | 4 | Storefront: home, listing, details, search, cart | Not started |
 | 5 | Checkout, payment submission, WhatsApp, tracking | Not started |
 | 6 | Admin dashboard (all admin pages) | Not started |
@@ -26,14 +26,14 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - [x] Verified: compose stack healthy, migration applied, web loads, `/api/v1/health` = 200, admin created via CLI
 
 ### Phase 3 — Auth + catalog APIs
-- [ ] Argon2id, sessions, CSRF, login lockout, rate limit, auth middleware
-- [ ] Storage interface + local driver + image validation
-- [ ] Categories: public + admin endpoints
-- [ ] Products: public (search/filter/sort/pagination/related) + admin (CRUD, archive, images)
-- [ ] Settings GET/PUT/logo + public `/store`
-- [ ] Inventory: adjustments, movements, low stock
-- [ ] Audit log writes
-- [ ] Tests run and green
+- [x] Argon2id, sessions, CSRF, login lockout, rate limit, auth middleware
+- [x] Storage interface + local driver + image validation
+- [x] Categories: public + admin endpoints
+- [x] Products: public (search/filter/sort/pagination/related) + admin (CRUD, archive, images)
+- [x] Settings GET/PUT/logo + public `/store`
+- [x] Inventory: adjustments, movements, low stock (+ `ReserveForOrder` / `ReleaseForOrder` for phase 5)
+- [x] Audit log writes
+- [x] Tests run and green (`go test ./...`, 12 packages, real Postgres)
 
 ### Phase 4 — Storefront
 - [ ] Layout, Header, Footer, Navbar, SearchBar, WhatsApp button
@@ -87,6 +87,16 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 | Method | Path | Phase |
 | --- | --- | --- |
 | GET | `/api/v1/health` | 2 |
+| GET | `/uploads/*` (public images, immutable cache) | 3 |
+| GET | `/api/v1/store` | 3 |
+| GET | `/api/v1/categories` · `/api/v1/categories/{slug}` | 3 |
+| GET | `/api/v1/products` (`q, category, sort, on_sale, featured, page, page_size`) · `/api/v1/products/{slug}` | 3 |
+| POST | `/api/v1/admin/auth/login` (5/min/IP) · `/admin/auth/logout` · GET `/admin/auth/me` | 3 |
+| GET/POST | `/api/v1/admin/categories` · PUT/DELETE `/admin/categories/{id}` · POST `/admin/categories/{id}/image` | 3 |
+| GET/POST | `/api/v1/admin/products` (`q, category_id, status, low_stock, featured, sort`) · GET/PUT/DELETE `/admin/products/{id}` | 3 |
+| POST | `/api/v1/admin/products/{id}/images` · DELETE `/admin/products/{id}/images/{imageId}` · PATCH `/admin/products/{id}/images/order` | 3 |
+| POST | `/api/v1/admin/products/{id}/stock-adjustments` · GET `/admin/products/{id}/stock-movements` · GET `/admin/inventory/low-stock` | 3 |
+| GET/PUT | `/api/v1/admin/settings` · POST `/admin/settings/logo` | 3 |
 
 ## Decisions log
 - 2026-12-01: Money in integer paisa; two delivery rates (inside/outside Dhaka); rejection is terminal; 24 h payment window; feature-module Go layout; opaque sessions + HMAC CSRF.
@@ -96,6 +106,12 @@ Claude Code updates this file at the end of every phase. Tick items only after t
 - 2026-12-01 (phase 2): The API container migrates on start (`api -migrate`, goose with a Postgres advisory lock). Runtime image is `scratch` with static binaries, user 65532; `api -healthcheck` powers the Docker healthcheck.
 - 2026-12-01 (phase 2): Next.js rewrites `/api/*` and `/uploads/*` to the API in every environment (Caddy routes them first in production; this keeps `next/image` optimization of `/uploads` working).
 - 2026-12-01 (phase 2): Go DB tests: each test gets a fresh database cloned from a migrated template (`internal/testutil`).
+- 2026-12-01 (phase 3): Locked account → `429 ACCOUNT_LOCKED` (wrong password / unknown user → identical `401 INVALID_CREDENTIALS`). On the 5th failure the counter resets and `locked_until` is set.
+- 2026-12-01 (phase 3): Login also checks the `Origin` allowlist (login CSRF). Missing `Origin` falls back to the `Referer` origin; neither → 403.
+- 2026-12-01 (phase 3): Non-Latin category names get `c-<random6>` slugs (products use `p-<random6>` per PLAN). Auto slugs get `-2`, `-3`… on conflict; an explicitly typed slug that is taken → `409 SLUG_TAKEN`. PUT without `slug` keeps the current slug (links do not break on rename).
+- 2026-12-01 (phase 3): Upload fields: `image` (single: category, logo) and `images` (one or more, product). Max 10 images per product. The first image (sort_order 0) is the primary image. Deleted image files are kept if an order item snapshot still references them.
+- 2026-12-01 (phase 3): `PUT /admin/products/{id}` with `stock_quantity` → 422 `use_stock_adjustment`. Stock adjustment `note` is required. Product list `discount_percent` is floored (never overstates a discount).
+- 2026-12-01 (phase 3): Public category JSON has no internal ids (slug is the identifier); product cards keep `id` because the cart/order API needs `product_id` (PLAN §7).
 
 ## Known issues
 (none yet)

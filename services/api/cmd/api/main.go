@@ -20,6 +20,7 @@ import (
 
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/config"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/database"
+	"github.com/sakifboss/SUST_SHOP/services/api/internal/platform/storage"
 	"github.com/sakifboss/SUST_SHOP/services/api/internal/server"
 )
 
@@ -71,9 +72,14 @@ func run(migrate bool) error {
 		logger.Info("migrations applied", "count", n)
 	}
 
+	store, err := storage.NewLocal(cfg.StorageDir)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),
-		Handler:           server.New(server.Deps{Config: cfg, Pool: pool, Logger: logger}),
+		Handler:           server.New(server.Deps{Config: cfg, Pool: pool, Logger: logger, Storage: store}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
