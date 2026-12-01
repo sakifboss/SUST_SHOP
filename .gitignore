@@ -21,8 +21,9 @@ apps/web/blob-report/
 next-env.d.ts
 
 # storage / runtime data
-storage/
-backups/
+/storage/
+services/api/storage/
+/backups/
 
 # OS / editors
 .DS_Store
